@@ -96,29 +96,29 @@ class _WindowBoundsListenerState extends State<WindowBoundsListener>
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  /// Eye-comfort primary color: Soft teal with reduced saturation
-  static const Color _primaryTeal = Color(0xFF1B7A74);
+  /// Professional primary color: Deep Ocean Blue
+  static const Color _primaryBlue = Color(0xFF1A4D7A);
 
-  /// Eye-comfort light background: Warm white with slight green tint
-  static const Color _lightBackground = Color(0xFFF7FBFA);
+  /// Professional light background: Clean white with subtle blue tint
+  static const Color _lightBackground = Color(0xFFF5F8FB);
 
-  /// Eye-comfort light surface: Soft cream to reduce blue light
-  static const Color _lightSurface = Color(0xFFFAFCFB);
+  /// Professional light surface: Light blue-white for minimal contrast
+  static const Color _lightSurface = Color(0xFFFAFBFD);
 
-  /// Eye-comfort dark background: Soft charcoal instead of pure black
-  static const Color _darkBackground = Color(0xFF1A1F1E);
+  /// Professional dark background: Deep charcoal for minimal eye strain
+  static const Color _darkBackground = Color(0xFF1A1F24);
 
-  /// Eye-comfort dark surface: Slightly lighter than background for contrast
-  static const Color _darkSurface = Color(0xFF232928);
+  /// Professional dark surface: Slightly lighter blue-tinted charcoal
+  static const Color _darkSurface = Color(0xFF232A32);
 
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
 
-    /// Custom color scheme with eye-comfort colors
+    /// Custom color scheme with professional colors
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primaryTeal,
+      seedColor: _primaryBlue,
       brightness: brightness,
-      /// Override high-contrast secondary for softer feel
+      /// Override high-contrast secondary for professional minimal feel
       surface: isDark ? _darkSurface : _lightSurface,
     );
 
@@ -140,30 +140,30 @@ class MyApp extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
             color: isDark
-                ? const Color(0xFF3A4341)
-                : const Color(0xFFE0E8E7),
+                ? const Color(0xFF3D4A57)
+                : const Color(0xFFD5DFE8),
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? const Color(0xFF2E3432).withValues(alpha: 0.8)
-            : const Color(0xFFF0F4F3).withValues(alpha: 0.8),
+            ? const Color(0xFF2C3340).withValues(alpha: 0.8)
+            : const Color(0xFFEEF2F7).withValues(alpha: 0.8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
             color: isDark
-                ? const Color(0xFF3A4341)
-                : const Color(0xFFDEE5E4),
+                ? const Color(0xFF3D4A57)
+                : const Color(0xFFD5DFE8),
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
             color: isDark
-                ? const Color(0xFF3A4341)
-                : const Color(0xFFDEE5E4),
+                ? const Color(0xFF3D4A57)
+                : const Color(0xFFD5DFE8),
           ),
         ),
         focusedBorder: OutlineInputBorder(
@@ -176,8 +176,8 @@ class MyApp extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: TextStyle(
           color: isDark
-              ? const Color(0xFF8A9391).withValues(alpha: 0.7)
-              : const Color(0xFF7A8886).withValues(alpha: 0.7),
+              ? const Color(0xFF7A8895).withValues(alpha: 0.7)
+              : const Color(0xFF8A95A5).withValues(alpha: 0.7),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
