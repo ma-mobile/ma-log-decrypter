@@ -10,8 +10,10 @@ import '../services/database_service.dart';
 import '../services/encryption_service.dart';
 import '../services/file_service.dart';
 import '../services/settings_service.dart';
+import '../screens/ai_analysis_widget.dart';
 
 enum _ToolMode { decryptor, batchDecryptor, databaseViewer }
+enum _DecryptionInput { file, text }
 
 class DecryptorScreen extends StatefulWidget {
   const DecryptorScreen({super.key});
@@ -22,6 +24,7 @@ class DecryptorScreen extends StatefulWidget {
 
 class _DecryptorScreenState extends State<DecryptorScreen> {
   late TextEditingController _passwordController;
+  late TextEditingController _encryptedTextController;
   late TextEditingController _decryptedContentController;
   late TextEditingController _logSearchController;
   late TextEditingController _dbTableSearchController;
@@ -31,6 +34,7 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
   late ScrollController _dbVerticalScrollController;
   bool _obscurePassword = true;
   _ToolMode _selectedMode = _ToolMode.decryptor;
+  _DecryptionInput _decryptionInput = _DecryptionInput.file;
   bool _isDraggingOver = false;
   bool _showSchemaPanel = false;
 
@@ -38,6 +42,7 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
   void initState() {
     super.initState();
     _passwordController = TextEditingController();
+    _encryptedTextController = TextEditingController();
     _decryptedContentController = TextEditingController();
     _logSearchController = TextEditingController();
     _dbTableSearchController = TextEditingController();
@@ -50,6 +55,7 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
   @override
   void dispose() {
     _passwordController.dispose();
+    _encryptedTextController.dispose();
     _decryptedContentController.dispose();
     _logSearchController.dispose();
     _dbTableSearchController.dispose();
@@ -74,7 +80,10 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
         setState(() => _selectedMode = _ToolMode.databaseViewer);
         await appState.openFileByPath(path, isDb: true);
       } else {
-        setState(() => _selectedMode = _ToolMode.decryptor);
+        setState(() {
+          _selectedMode = _ToolMode.decryptor;
+          _decryptionInput = _DecryptionInput.file;
+        });
         await appState.openFileByPath(path, isDb: false);
       }
     }
@@ -283,7 +292,13 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
                             const SizedBox(width: 24),
                             Expanded(
                               flex: 6,
-                              child: _buildContentCard(context, appState),
+                              child: Column(
+                                children: [
+                                  _buildContentCard(context, appState),
+                                  const SizedBox(height: 20),
+                                  _buildButtonsSection(context, appState),
+                                ],
+                              ),
                             ),
                           ],
                         )
@@ -293,6 +308,8 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
                             _buildControlPanel(context, appState),
                             const SizedBox(height: 24),
                             _buildContentCard(context, appState),
+                            const SizedBox(height: 20),
+                            _buildButtonsSection(context, appState),
                           ],
                         ),
                       if (_selectedMode == _ToolMode.databaseViewer && isWide)
@@ -401,18 +418,66 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
   Widget _buildControlPanel(BuildContext context, DecryptorController appState) {
     return Column(
       children: [
-        _buildFileSection(context, appState),
+        SegmentedButton<_DecryptionInput>(
+          segments: const [
+            ButtonSegment(value: _DecryptionInput.file, label: Text('File')),
+            ButtonSegment(value: _DecryptionInput.text, label: Text('Text')),
+          ],
+          selected: {_decryptionInput},
+          onSelectionChanged: appState.isLoading
+              ? null
+              : (selection) {
+                  if (selection.first == _decryptionInput) return;
+                  setState(() => _decryptionInput = selection.first);
+                  appState.clearDecryptionResult();
+                },
+        ),
         const SizedBox(height: 20),
-        _buildRecentItemsSection(context, appState, RecentItemType.log),
+        if (_decryptionInput == _DecryptionInput.file) ...[
+          _buildFileSection(context, appState),
+          const SizedBox(height: 20),
+          _buildRecentItemsSection(context, appState, RecentItemType.log),
+        ] else
+          _buildTextSection(appState),
         const SizedBox(height: 20),
         _buildPasswordSection(context, appState),
-        const SizedBox(height: 20),
-        _buildButtonsSection(context, appState),
         if (appState.status.isNotEmpty || appState.errorMessage.isNotEmpty) ...[
           const SizedBox(height: 20),
           _buildStatusSection(context, appState),
         ],
       ],
+    );
+  }
+
+  Widget _buildTextSection(DecryptorController appState) {
+    final isRsa = appState.encryptionMode == EncryptionMode.rsaChunkedBase64;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Step 1 · Paste encrypted text',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _encryptedTextController,
+              minLines: 5,
+              maxLines: 10,
+              decoration: InputDecoration(
+                labelText: 'Encrypted text',
+                helperText: isRsa
+                    ? 'Paste RSA Base64 chunks separated by \$?.'
+                    : 'Paste Base64-encoded AES bytes (IV followed by ciphertext).',
+                helperMaxLines: 2,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1275,7 +1340,7 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
             Text(
               isRsaMode
                   ? 'RSA mode uses the bundled private key by default. You can choose a .pem key manually.'
-                  : 'Password is case-sensitive. Make sure mode matches how the file was encrypted.',
+                  : 'Password is case-sensitive. Make sure mode matches how the data was encrypted.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -1324,9 +1389,13 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             FilledButton.icon(
-              onPressed: appState.isLoading || appState.selectedFile == null
+              onPressed: appState.isLoading ||
+                      (_decryptionInput == _DecryptionInput.file &&
+                          appState.selectedFile == null)
                   ? null
-                  : () => appState.decryptFile(),
+                  : () => _decryptionInput == _DecryptionInput.file
+                      ? appState.decryptFile()
+                      : appState.decryptText(_encryptedTextController.text),
               icon: const Icon(Icons.lock_open_rounded),
               label: const Text('Decrypt'),
             ),
@@ -1490,6 +1559,12 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
                   ),
                 ),
                 if (hasContent) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.analytics_outlined),
+                    label: const Text('Analyze'),
+                    onPressed: () => _showAnalysisModal(context, appState),
+                  ),
+                  const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Copy to clipboard',
                     icon: const Icon(Icons.copy, size: 18),
@@ -1588,6 +1663,40 @@ class _DecryptorScreenState extends State<DecryptorScreen> {
         SnackBar(content: Text(successMessage), duration: const Duration(seconds: 2)),
       );
     }
+  }
+
+  void _showAnalysisModal(BuildContext context, DecryptorController appState) {
+    final colorScheme = Theme.of(context).colorScheme;
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          constraints: const BoxConstraints(
+            minWidth: 900,
+            minHeight: 600,
+            maxWidth: 1400,
+            maxHeight: 900,
+          ),
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Log Analysis'),
+              backgroundColor: colorScheme.surface,
+              elevation: 0,
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+            body: AILogAnalysisWidget(
+              logContent: appState.decryptedContent,
+              onClose: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildDbTableContentCard(BuildContext context, DecryptorController appState) {

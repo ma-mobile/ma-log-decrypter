@@ -278,21 +278,7 @@ class DecryptorController extends GetxController {
       // Read file
       final encryptedBytes = await FileService.readFileAsBytes(_selectedFile!);
 
-      // Decrypt
-      late final Uint8List decryptedBytes;
-      if (_encryptionMode == EncryptionMode.rsaChunkedBase64) {
-        final privateKeyPem = await _resolveRsaPrivateKeyPem();
-        decryptedBytes = EncryptionService.decryptRsaChunkedData(
-          encryptedBytes,
-          privateKeyPem,
-        );
-      } else {
-        decryptedBytes = EncryptionService.decryptData(
-          encryptedBytes,
-          _password.trim(),
-          _encryptionMode,
-        );
-      }
+      final decryptedBytes = await _decryptBytes(encryptedBytes);
 
       // Convert to string
       _decryptedContent = utf8.decode(decryptedBytes);
@@ -307,6 +293,77 @@ class DecryptorController extends GetxController {
       _isLoading = false;
       update();
     }
+  }
+
+  Future<void> decryptText(String encryptedText) async {
+    if (encryptedText.trim().isEmpty) {
+      _decryptedContent = '';
+      _status = '';
+      _errorMessage = 'Please enter encrypted text';
+      update();
+      return;
+    }
+    if (_encryptionMode != EncryptionMode.rsaChunkedBase64 &&
+        _password.trim().isEmpty) {
+      _decryptedContent = '';
+      _status = '';
+      _errorMessage = 'Please enter a password';
+      update();
+      return;
+    }
+
+    try {
+      _isLoading = true;
+      _errorMessage = '';
+      _status = 'Decrypting text...';
+      update();
+
+      final Uint8List encryptedBytes;
+      if (_encryptionMode == EncryptionMode.rsaChunkedBase64) {
+        encryptedBytes = Uint8List.fromList(utf8.encode(encryptedText));
+      } else {
+        try {
+          encryptedBytes = base64.decode(
+            encryptedText.replaceAll(RegExp(r'\s'), ''),
+          );
+        } on FormatException {
+          throw const FormatException('AES text must be valid Base64');
+        }
+      }
+
+      _decryptedContent = utf8.decode(await _decryptBytes(encryptedBytes));
+      _status =
+          'Text decrypted successfully (${_decryptedContent.length} characters)';
+    } catch (e) {
+      _decryptedContent = '';
+      _errorMessage = 'Decryption failed: $e';
+      _status = '';
+    } finally {
+      _isLoading = false;
+      update();
+    }
+  }
+
+  Future<Uint8List> _decryptBytes(Uint8List encryptedBytes) async {
+    if (_encryptionMode == EncryptionMode.rsaChunkedBase64) {
+      final privateKeyPem = await _resolveRsaPrivateKeyPem();
+      return EncryptionService.decryptRsaChunkedData(
+        encryptedBytes,
+        privateKeyPem,
+      );
+    }
+    return EncryptionService.decryptData(
+      encryptedBytes,
+      _password.trim(),
+      _encryptionMode,
+    );
+  }
+
+  void clearDecryptionResult() {
+    _decryptedContent = '';
+    _status = '';
+    _errorMessage = '';
+    update();
   }
 
   Future<String> _resolveRsaPrivateKeyPem() async {
